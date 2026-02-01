@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Panic Pass: Smart Edition</title>
+    <style>
+        :root {
+            --bg-calm: #1e3c72;
+            --bg-warn: #d35400;
+            --bg-panic: #c0392b;
+            --text-main: #ffffff;
+            --card-bg: rgba(255, 255, 255, 0.15);
+            --accent: #ffd700;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: var(--bg-calm);
+            color: var(--text-main);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: background-color 1s ease;
+            touch-action: none;
+        }
+
+        /* --- BACKGROUND STATES --- */
+        body.state-warn { background: var(--bg-warn); }
+        body.state-panic { background: var(--bg-panic); animation: heartbeat 0.5s infinite; }
+
+        @keyframes heartbeat {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+
+        .app-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+        }
+
+        /* --- SCREENS --- */
+        .screen {
+            display: none;
+            width: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            animation: slideUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .screen.active { display: flex; }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- HOME UI --- */
+        h1 {
+            font-size: 3rem;
+            font-weight: 900;
+            margin: 0;
+            background: linear-gradient(to right, #ffd700, #ff8c00);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            letter-spacing: -1px;
+            line-height: 1;
+        }
+        .tagline { margin-bottom: 20px; font-size: 1rem; opacity: 0.8; margin-top: 5px; }
+
+        /* --- PLAYER COUNTER --- */
+        .player-setup {
+            background: rgba(0,0,0,0.2);
+            padding: 15px;
+            border-radius: 20px;
+            width: 100%;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .counter-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            margin-top: 10px;
+        }
+
+        .count-btn {
+            background: white;
+            color: var(--bg-calm);
+            border: none;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .count-display { font-size: 2rem; font-weight: 800; min-width: 50px; }
+
+        /* --- CATEGORIES --- */
+        .grid-menu {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .cat-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 2px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 12px 5px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: 700;
+            font-size: 0.9rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 75px;
+        }
+
+        .cat-card.selected {
+            background: rgba(255, 215, 0, 0.2);
+            border-color: var(--accent);
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.3);
+            transform: scale(1.05);
+        }
+
+        .btn-main {
+            background: var(--text-main);
+            color: #333;
+            border: none;
+            padding: 18px;
+            width: 100%;
+            font-size: 1.3rem;
+            font-weight: 900;
+            border-radius: 50px;
+            text-transform: uppercase;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+        .btn-main:active { transform: scale(0.95); }
+
+        /* --- GAME UI --- */
+        .card-display {
+            background: white;
+            color: #222;
+            width: 100%;
+            height: 280px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+            position: relative;
+            overflow: hidden;
+            padding: 20px;
+        }
+
+        .word-text {
+            font-size: 2.5rem;
+            font-weight: 800;
+            line-height: 1.1;
+            z-index: 2;
+            word-break: break-word;
+        }
+
+        .category-badge {
+            position: absolute;
+            top: 20px;
+            background: #eee;
+            color: #555;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .btn-next {
+            width: 130px;
+            height: 130px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.2);
+            border: 4px solid rgba(255,255,255,0.5);
+            color: white;
+            font-size: 1.5rem;
+            font-weight: 900;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            animation: pulse-white 1.5s infinite;
+        }
+        
+        .btn-next:active { background: white; color: black; }
+
+        @keyframes pulse-white {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 25px rgba(255, 255, 255, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+
+        /* --- BOOM UI --- */
+        .boom-title { font-size: 3.5rem; font-weight: 900; margin-bottom: 10px; animation: shake 0.5s; color: #ffeb3b; line-height: 1; }
+        .boom-desc { font-size: 1.5rem; margin-bottom: 40px; }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px) rotate(-5deg); }
+            75% { transform: translateX(10px) rotate(5deg); }
+        }
+
+        /* --- FOOTER --- */
+        .footer {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            text-align: center;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            backdrop-filter: blur(5px);
+            font-size: 0.9rem;
+        }
+        .footer a { color: var(--accent); text-decoration: none; font-weight: bold; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+
+        <div id="screen-home" class="screen active">
+            <h1>PANIC<br>PASS</h1>
+            <div class="tagline">The Smart Tamil Party Game</div>
+
+            <div class="player-setup">
+                <div style="font-size:0.9rem; font-weight:bold; opacity:0.8;">HOW MANY PLAYERS?</div>
+                <div class="counter-controls">
+                    <button class="count-btn" onclick="adjustPlayers(-1)">-</button>
+                    <span class="count-display" id="p-count">8</span>
+                    <button class="count-btn" onclick="adjustPlayers(1)">+</button>
+                </div>
+            </div>
+
+            <div class="grid-menu">
+                <div class="cat-card selected" onclick="setCategory('kollywood', this)">
+                    <span style="font-size:1.5rem">🎬</span>
+                    <span>Kollywood</span>
+                </div>
+                <div class="cat-card" onclick="setCategory('food', this)">
+                    <span style="font-size:1.5rem">🍗</span>
+                    <span>Saapadu</span>
+                </div>
+                <div class="cat-card" onclick="setCategory('places', this)">
+                    <span style="font-size:1.5rem">📍</span>
+                    <span>Namma Ooru</span>
+                </div>
+                <div class="cat-card" onclick="setCategory('general', this)">
+                    <span style="font-size:1.5rem">🔄</span>
+                    <span>Ellam Kalantha Maari</span>
+                </div>
+            </div>
+
+            <button class="btn-main" onclick="gameStart()">Start Round</button>
+        </div>
+
+        <div id="screen-game" class="screen">
+            <div class="card-display">
+                <div class="category-badge" id="badge-text">Kollywood</div>
+                <div class="word-text" id="word-text">...</div>
+            </div>
+            
+            <button class="btn-next" onclick="gameNextWord()">NEXT</button>
+            <p style="margin-top: 20px; opacity: 0.7; font-size: 0.9rem;">Pass phone immediately after guessing!</p>
+        </div>
+
+        <div id="screen-boom" class="screen">
+            <div class="boom-title">POOCHUU! 💣</div>
+            <div class="boom-desc">Bomb vedichiruchu!</div>
+            <button class="btn-main" onclick="uiShowHome()">Play Again</button>
+        </div>
+
+    </div>
+
+    <div class="footer">
+        Developer <a href="https://instagram.com/gurukrizhna" target="_blank">@gurukrizhna</a>
+    </div>
+
+    <script>
+        // --- MEGA DATASET (Condensed for length) ---
+        const data = {
+            kollywood: [
+                "Rajinikanth", "Kamal Haasan", "Vijay", "Ajith Kumar", "Suriya", "Vikram", "Dhanush", "Sivakarthikeyan", "Vijay Sethupathi", "Simbu (STR)", "Karthi", "Jayam Ravi", "Arya", "Vishal", "Jiiva", "Arun Vijay", "Prashanth", "Prabhu Deva", "Raghava Lawrence", "SJ Suryah", "Sathyaraj", "Prabhu", "Karthik", "Vijayakanth",
+                "Nayanthara", "Trisha", "Samantha", "Keerthy Suresh", "Sai Pallavi", "Rashmika Mandanna", "Tamannaah", "Hansika", "Kajal Aggarwal", "Shruti Haasan", "Jyothika", "Simran", "Meena", "Kushboo", "Rambha", "Roja", "Radhika", "Revathi", "Shobana",
+                "Vadivelu", "Vivek", "Santhanam", "Soori", "Yogi Babu", "Goundamani", "Senthil", "Karunaas", "Singamuthu", "Manobala", "Mayilsamy", "Vennira Aadai Moorthy", "Kovai Sarala", "Urvashi",
+                "Baahubali", "Jailer", "Vikram", "Leo", "Ghilli", "Baasha", "Padayappa", "Chandramukhi", "Mankatha", "Thuppakki", "Kaththi", "Mersal", "Bigil", "Varisu", "Thunivu", "Kaithi", "Asuran", "Vada Chennai", "Karnan", "96", "VTV", "Alaipayuthey", "Mouna Ragam", "Nayakan", "Thalapathi", "Anniyan", "Shivaji", "Enthiran", "2.0", "Indian", "Gentleman", "Mudhalvan", "Boys", "Jeans", "Minnale", "Vaaranam Aayiram", "Aayirathil Oruvan", "Pudhupettai", "Polladhavan", "Aadukalam", "Viswasam", "Veeram", "Vedalam", "Billa", "Citizen"
+            ],
+            food: [
+                "Idli", "Dosa", "Masala Dosa", "Vada", "Medhu Vada", "Sambar Vada", "Thayir Vada", "Pongal", "Poori", "Chapathi", "Parotta", "Bun Parotta", "Kothu Parotta", "Idiyappam", "Appam", "Puttu", "Upma", "Rava Dosa", "Adai", "Paniyaram", "Uthappam",
+                "Biryani", "Chicken Biryani", "Mutton Biryani", "Ambur Biryani", "Thalappakatti Biryani", "Sambar Sadam", "Thayir Sadam", "Rasam", "Kara Kuzhambu", "Vatha Kuzhambu", "Aviyal", "Poriyal", "Kootu", "Chicken 65", "Chicken Lollipop", "Tandoori Chicken", "Grill Chicken", "Shawarma", "Fish Fry", "Prawn Fry", "Crab Masala", "Mutton Chukka", "Nalli Elumbu", "Karuvadu", "Omelette", "Kalakki", "Half Boil",
+                "Bajji", "Milagai Bajji", "Vazhakkai Bajji", "Bonda", "Mysore Bonda", "Samosa", "Veg Puff", "Egg Puff", "Chicken Puff", "Cutlet", "Spring Roll", "Momos", "Pani Puri", "Masala Puri", "Bhel Puri", "Pav Bhaji", "Sandwich", "Burger", "Pizza", "French Fries", "Noodles", "Fried Rice", "Gobi Manchurian", "Chilli Parotta", "Sundal"
+            ],
+            places: [
+                "Chennai", "Madurai", "Coimbatore", "Trichy", "Salem", "Tirunelveli", "Thoothukudi", "Erode", "Vellore", "Tiruppur", "Thanjavur", "Dindigul", "Nagercoil", "Kanyakumari", "Rameswaram", "Ooty", "Kodaikanal", "Yercaud", "Courtallam", "Hogenakkal", "Mahabalipuram", "Kanchipuram", "Kumbakonam", "Velankanni", "Nagore", "Palani", "Tiruchendur", "Chidambaram", "Tiruvannamalai", "Karaikudi", "Chettinad",
+                "Marina Beach", "Besant Nagar (Bessy)", "T. Nagar", "Ranganathan Street", "Anna Nagar", "Adyar", "Guindy", "Velachery", "Tambaram", "Chromepet", "Egmore", "Central Station", "Koyambedu", "Vandalur Zoo", "MGM", "VGP", "Express Avenue", "Phoenix Mall", "Skywalk", "Sathyam Cinemas", "Rohini Theatre", "Kasi Theatre", "Vettri Theatre", "Valluvar Kottam", "Light House", "San Thome", "Kapaleeshwarar Temple"
+            ],
+            general: [
+                "Cricket", "CSK (Chennai Super Kings)", "MS Dhoni", "Virat Kohli", "Rohit Sharma", "Sachin Tendulkar", "Hardik Pandya", "Jadeja", "Ashwin", "IPL", "World Cup", "Bat", "Ball", "Stump", "Umpire", "Sixer", "Four", "Wicket", "Kabaddi", "Football", "Messi", "Ronaldo", "Chess", "Carrom", "Ludo",
+                "WhatsApp", "Instagram", "Facebook", "YouTube", "Snapchat", "TikTok", "Twitter (X)", "Google", "Amazon", "Flipkart", "Zomato", "Swiggy", "Ola", "Uber", "Rapido", "Netflix", "Hotstar", "Jio", "Airtel", "Vodafone", "Apple (iPhone)", "Samsung", "Redmi", "Vivo", "Oppo", "Laptop", "Charger", "Power Bank", "Earphones", "Bluetooth Speaker",
+                "TV", "Remote", "Fridge", "Washing Machine", "AC", "Fan", "Light", "Mixie", "Grinder", "Gas Stove", "Cylinder", "Cooker", "Plate", "Tumbler", "Bucket", "Mug", "Broom", "Mop", "Door", "Window", "Key", "Lock", "Umbrella", "Raincoat", "Helmet", "License", "Aadhar Card", "Pan Card", "ATM Card", "Money", "Purse",
+                "Amma", "Appa", "Thambi", "Thangachi", "Anna", "Akka", "Mama", "Mami", "Chitthi", "Chithappa", "Perappa", "Periyamma", "Thatha", "Paati", "Friend", "Best Friend", "Crush", "Ex", "Lover", "Husband", "Wife", "Baby",
+                "Sakthimaan", "Pogo", "Cartoon Network", "Tom and Jerry", "Ben 10", "Dora", "Chota Bheem", "WWE", "Undertaker", "John Cena", "Trump Card", "Goli Gundu", "Bambaram", "Kite", "Video Game", "Mario", "Contra", "Nokia 1100", "Snake Game", "Walkman", "Cassette", "CD", "DVD"
+            ]
+        };
+
+        // --- GAME LOGIC ---
+        let currentCat = 'kollywood';
+        let timerLoop = null;
+        let audioCtx = null;
+        let endTime = 0;
+        let isRunning = false;
+        let players = 8; // Default
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // --- PLAYER COUNTER LOGIC ---
+        function adjustPlayers(val) {
+            players += val;
+            if(players < 2) players = 2;
+            if(players > 25) players = 25;
+            document.getElementById('p-count').innerText = players;
+        }
+
+        function playBeep(frequency) {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(frequency, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playExplosion() {
+            if (!audioCtx) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(100, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 1);
+            gain.gain.setValueAtTime(0.5, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 1);
+            if (navigator.vibrate) navigator.vibrate([500, 100, 500]);
+        }
+
+        function setCategory(cat, el) {
+            currentCat = cat;
+            document.querySelectorAll('.cat-card').forEach(c => c.classList.remove('selected'));
+            el.classList.add('selected');
+        }
+
+        function gameStart() {
+            initAudio();
+            let displayCat = currentCat.toUpperCase();
+            if(currentCat === 'general') displayCat = "ELLAM KALANTHA MAARI";
+            
+            document.getElementById('badge-text').innerText = displayCat;
+            
+            // --- SMART TIMER ALGORITHM ---
+            // 12 seconds per player ensures everyone gets a turn on average
+            // Add a random 10-20 seconds variance so they can't count it down
+            const baseTime = players * 12;
+            const variance = 10 + Math.random() * 10;
+            const totalDuration = baseTime + variance;
+            
+            console.log("Game Time:", totalDuration, "seconds"); // For debugging
+
+            endTime = Date.now() + (totalDuration * 1000);
+            isRunning = true;
+
+            uiShowScreen('screen-game');
+            gameNextWord();
+            
+            if (timerLoop) cancelAnimationFrame(timerLoop);
+            loop();
+        }
+
+        function gameNextWord() {
+            if (!isRunning) return;
+            if (navigator.vibrate) navigator.vibrate(20);
+
+            const list = data[currentCat];
+            const word = list[Math.floor(Math.random() * list.length)];
+            
+            const txt = document.getElementById('word-text');
+            txt.style.opacity = 0;
+            setTimeout(() => {
+                txt.innerText = word;
+                txt.style.opacity = 1;
+            }, 100);
+        }
+
+        let lastBeep = 0;
+        function loop() {
+            if (!isRunning) return;
+
+            const now = Date.now();
+            const remaining = (endTime - now) / 1000;
+
+            if (remaining <= 0) {
+                gameOver();
+                return;
+            }
+
+            const body = document.body;
+            let beepInterval = 1000;
+
+            // Warn at 30 seconds left (regardless of total time)
+            if (remaining < 15) {
+                body.className = 'state-panic';
+                beepInterval = 200; 
+            } else if (remaining < 30) {
+                body.className = 'state-warn';
+                beepInterval = 500; 
+            } else {
+                body.className = '';
+                beepInterval = 1000;
+            }
+
+            if (now - lastBeep > beepInterval) {
+                lastBeep = now;
+                const pitch = remaining < 15 ? 800 : (remaining < 30 ? 600 : 400);
+                playBeep(pitch);
+            }
+
+            timerLoop = requestAnimationFrame(loop);
+        }
+
+        function gameOver() {
+            isRunning = false;
+            cancelAnimationFrame(timerLoop);
+            playExplosion();
+            uiShowScreen('screen-boom');
+            document.body.className = 'state-panic'; 
+        }
+
+        function uiShowHome() {
+            document.body.className = '';
+            uiShowScreen('screen-home');
+        }
+
+        function uiShowScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+    </script>
+</body>
+</html>
